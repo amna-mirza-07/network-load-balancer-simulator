@@ -2,25 +2,65 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Scroll offset for sticky header */
 section[id] {
   scroll-margin-top: 5.5rem;
 }
 
-/* Restrained dark-navy scrollbars */
+/* Scrollbars */
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 6px;
+  height: 6px;
 }
-
 ::-webkit-scrollbar-track {
-  background: #091121;
+  background: #070d19;
 }
-
 ::-webkit-scrollbar-thumb {
-  background: #1e2d4a;
-  border-radius: 4px;
+  background: #1e3056;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #2b4a7a;
 }
 
-::-webkit-scrollbar-thumb:hover {
-  background: #2b4068;
+/* Subtle live-indicator pulse */
+@keyframes live-pulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.4;
+  }
+}
+.dot-pulse {
+  animation: live-pulse 2s ease-in-out infinite;
+}
+
+/* Subtle SVG packet-flow dash animation for active routed path */
+@keyframes route-flow {
+  from {
+    stroke-dashoffset: 24;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.route-flow {
+  stroke-dasharray: 6 6;
+  animation: route-flow 1.2s linear infinite;
+}
+
+/* Active sidebar link left accent */
+.nav-active-bar {
+  position: relative;
+}
+.nav-active-bar::before {
+  content: "";
+  position: absolute;
+  left: -1px;
+  top: 22%;
+  height: 56%;
+  width: 3px;
+  border-radius: 0 2px 2px 0;
+  background: #38bdf8;
 }

@@ -1,18 +1,65 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import {
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-  Cell,
-} from "recharts";
-
-const BAR_COLORS = ["#38bdf8", "#3b82f6", "#10b981"];
+function StatIcon({ type }) {
+  const cls = "w-4 h-4";
+  switch (type) {
+    case "total":
+      return (
+        <svg className={cls} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth={1.75}
+            d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"
+          />
+        </svg>
+      );
+    case "success":
+      return (
+        <svg className={cls} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth={1.75}
+            d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
+          />
+        </svg>
+      );
+    case "failed":
+      return (
+        <svg className={cls} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth={1.75}
+            d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z"
+          />
+        </svg>
+      );
+    case "servers":
+      return (
+        <svg className={cls} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth={1.75}
+            d="M5 12h14M5 12a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v4a2 2 0 01-2 2M5 12a2 2 0 00-2 2v4a2 2 0 002 2h14a2 2 0 002-2v-4a2 2 0 00-2-2"
+          />
+        </svg>
+      );
+    default:
+      return (
+        <svg className={cls} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth={1.75}
+            d="M13 10V3L4 14h7v7l9-11h-7z"
+          />
+        </svg>
+      );
+  }
+}
 
 export default function OverviewSection({
   stats,
@@ -20,12 +67,6 @@ export default function OverviewSection({
   apiDisconnected,
   isLoading,
 }) {
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
   const showDash = isLoading || apiDisconnected;
   const total = stats?.total_requests ?? 0;
   const successful = stats?.successful_requests ?? 0;
@@ -37,221 +78,149 @@ export default function OverviewSection({
       ? "—"
       : `${health.online_servers} / ${health.total_servers}`;
 
-  const chartData =
-    !apiDisconnected && stats?.distribution && stats.distribution.length > 0
-      ? stats.distribution
-      : [
-          { server: "Server 1", port: 9001, requests: 0 },
-          { server: "Server 2", port: 9002, requests: 0 },
-          { server: "Server 3", port: 9003, requests: 0 },
-        ];
+  const lbStatus =
+    showDash || !health?.load_balancer
+      ? "UNKNOWN"
+      : health.load_balancer.status;
 
-  const totalDistributed = chartData.reduce(
-    (sum, item) => sum + (item.requests || 0),
-    0
-  );
+  const lbOnline = lbStatus === "ONLINE";
 
   const cards = [
     {
+      icon: "total",
       label: "Total Requests",
       value: showDash || !stats ? "—" : total.toLocaleString(),
-      subtext: "Logged in SQLite",
-      accent: "text-white",
+      sub: "Logged in SQLite",
+      valueColor: "text-white",
+      accentBorder: "border-l-blue-500/60",
+      iconWrap: "bg-blue-500/10 text-blue-400 border-blue-500/20",
     },
     {
+      icon: "success",
       label: "Successful Requests",
       value: showDash || !stats ? "—" : successful.toLocaleString(),
-      subtext: showDash || !stats ? "Awaiting API" : `${successRate.toFixed(1)}% success rate`,
-      accent: "text-emerald-400",
+      sub:
+        showDash || !stats
+          ? "Awaiting API"
+          : `${successRate.toFixed(1)}% success rate`,
+      valueColor: "text-emerald-400",
+      accentBorder: "border-l-emerald-500/60",
+      iconWrap: "bg-emerald-500/10 text-emerald-400 border-emerald-500/20",
     },
     {
+      icon: "failed",
       label: "Failed Requests",
       value: showDash || !stats ? "—" : failed.toLocaleString(),
-      subtext: "503 / backend unreachable",
-      accent: "text-rose-400",
+      sub: "503 / backend offline",
+      valueColor: "text-rose-400",
+      accentBorder: "border-l-rose-500/60",
+      iconWrap: "bg-rose-500/10 text-rose-400 border-rose-500/20",
     },
     {
+      icon: "servers",
       label: "Active Servers",
       value: activeServersValue,
-      subtext: "Healthy TCP backends",
-      accent: "text-sky-400",
-    },
-    {
-      label: "Algorithm",
-      value: "Round Robin",
-      subtext: "Layer 4 TCP scheduling",
-      accent: "text-blue-400",
-      isText: true,
+      sub: "Healthy nodes (9001–9003)",
+      valueColor: "text-sky-400",
+      accentBorder: "border-l-sky-500/60",
+      iconWrap: "bg-sky-500/10 text-sky-400 border-sky-500/20",
     },
   ];
 
   return (
     <section id="overview" aria-label="Overview">
-      <div className="mb-4">
-        <h2 className="text-base font-semibold text-white">Overview</h2>
-        <p className="text-xs text-slate-400 mt-0.5">
-          Real-time traffic metrics, backend availability, and Round Robin request distribution
+      <div className="mb-5">
+        <div className="flex items-center gap-2.5 mb-1">
+          <span className="h-4 w-1 rounded-full bg-sky-500 shrink-0" />
+          <h2 className="text-base font-semibold tracking-tight text-white">
+            Overview
+          </h2>
+        </div>
+        <p className="text-xs text-slate-400 pl-3.5">
+          Live traffic totals, backend pool availability, and TCP Load Balancer state
         </p>
       </div>
 
-      {/* KPI Metric Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
         {cards.map((card) => (
           <div
             key={card.label}
-            className="rounded-xl bg-[#0f182d] border border-[#1d2d4e] p-4 shadow-sm"
+            className={`rounded-xl bg-[#0c162b] border border-[#1b2b48] border-l-2 ${card.accentBorder} p-4 shadow-sm hover:border-[#273d66] transition-colors`}
           >
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-              {card.label}
-            </p>
+            <div className="flex items-center justify-between gap-2 mb-3">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                {card.label}
+              </p>
+              <span
+                className={`h-7 w-7 rounded-md border flex items-center justify-center shrink-0 ${card.iconWrap}`}
+              >
+                <StatIcon type={card.icon} />
+              </span>
+            </div>
             <p
-              className={`mt-2 font-bold tracking-tight ${
-                card.isText
-                  ? "text-xl sm:text-2xl"
-                  : "text-2xl sm:text-3xl font-mono"
-              } ${card.accent}`}
+              className={`text-2xl font-bold font-mono tabular-nums tracking-tight ${card.valueColor}`}
             >
               {card.value}
             </p>
-            <p className="text-xs text-slate-500 mt-1.5">{card.subtext}</p>
+            <p className="text-[11px] text-slate-500 mt-1.5">{card.sub}</p>
           </div>
         ))}
-      </div>
 
-      {/* Traffic Distribution Chart + Delivery Summary */}
-      <div className="mt-4 grid grid-cols-1 xl:grid-cols-3 gap-4">
-        <div className="xl:col-span-2 rounded-xl bg-[#0f182d] border border-[#1d2d4e] p-5 shadow-sm">
-          <div className="flex items-center justify-between gap-2 mb-4">
-            <div>
-              <h3 className="text-sm font-semibold text-white">
-                Request Distribution by Backend Server
-              </h3>
-              <p className="text-xs text-slate-400">
-                Successful TCP requests served per backend instance
-              </p>
-            </div>
-            <span className="text-xs font-mono text-slate-300 bg-[#091121] border border-[#1d2d4e] px-2.5 py-1 rounded-md">
-              {showDash ? "—" : `${totalDistributed} routed`}
+        {/* Load Balancer Status Card */}
+        <div
+          className={`rounded-xl bg-[#0c162b] border border-[#1b2b48] border-l-2 ${
+            lbOnline
+              ? "border-l-emerald-500/60"
+              : lbStatus === "UNKNOWN"
+              ? "border-l-slate-500/40"
+              : "border-l-rose-500/60"
+          } p-4 shadow-sm hover:border-[#273d66] transition-colors`}
+        >
+          <div className="flex items-center justify-between gap-2 mb-3">
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              Load Balancer
+            </p>
+            <span className="h-7 w-7 rounded-md border bg-blue-500/10 text-blue-400 border-blue-500/20 flex items-center justify-center shrink-0">
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={1.75}
+                  d="M8.111 16.404a5.5 5.5 0 017.778 0M12 20h.01m-7.08-7.071c3.904-3.905 10.236-3.905 14.14 0M1.394 9.393c5.857-5.857 15.355-5.857 21.213 0"
+                />
+              </svg>
             </span>
           </div>
 
-          <div className="h-56 w-full">
-            {isLoading || !mounted ? (
-              <div className="h-full flex items-center justify-center text-xs text-slate-500">
-                Loading distribution chart...
-              </div>
-            ) : (
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart
-                  data={chartData}
-                  margin={{ top: 8, right: 12, left: -12, bottom: 4 }}
-                >
-                  <CartesianGrid strokeDasharray="3 3" stroke="#1a2742" vertical={false} />
-                  <XAxis
-                    dataKey="server"
-                    stroke="#64748b"
-                    tick={{ fill: "#cbd5e1", fontSize: 12 }}
-                    axisLine={{ stroke: "#1d2d4e" }}
-                    tickLine={false}
-                  />
-                  <YAxis
-                    allowDecimals={false}
-                    stroke="#64748b"
-                    tick={{ fill: "#94a3b8", fontSize: 12 }}
-                    axisLine={false}
-                    tickLine={false}
-                  />
-                  <Tooltip
-                    cursor={{ fill: "rgba(30, 45, 74, 0.35)" }}
-                    contentStyle={{
-                      backgroundColor: "#091121",
-                      border: "1px solid #1d2d4e",
-                      borderRadius: "0.5rem",
-                      color: "#f1f5f9",
-                      fontSize: "12px",
-                    }}
-                    formatter={(value) => [`${value} requests`, "Handled"]}
-                  />
-                  <Bar dataKey="requests" radius={[6, 6, 0, 0]} maxBarSize={64}>
-                    {chartData.map((entry, idx) => (
-                      <Cell
-                        key={entry.server}
-                        fill={BAR_COLORS[idx % BAR_COLORS.length]}
-                      />
-                    ))}
-                  </Bar>
-                </BarChart>
-              </ResponsiveContainer>
-            )}
-          </div>
-        </div>
-
-        <div className="rounded-xl bg-[#0f182d] border border-[#1d2d4e] p-5 shadow-sm flex flex-col justify-between">
-          <div>
-            <h3 className="text-sm font-semibold text-white">
-              Delivery &amp; Balance Breakdown
-            </h3>
-            <p className="text-xs text-slate-400 mt-0.5">
-              Share of successful requests across the pool
-            </p>
-
-            <div className="mt-4 rounded-lg bg-[#091121] border border-[#1a2742] p-3.5">
-              <div className="flex items-center justify-between text-xs mb-2">
-                <span className="text-slate-400">Overall Success Rate</span>
-                <span className="font-mono font-semibold text-emerald-400">
-                  {showDash || !stats ? "—" : `${successRate.toFixed(1)}%`}
-                </span>
-              </div>
-              <div className="h-2 w-full rounded-full bg-[#16223d] overflow-hidden">
-                <div
-                  className="h-full rounded-full bg-emerald-500 transition-all duration-300"
-                  style={{
-                    width: `${
-                      showDash ? 0 : Math.min(100, Math.max(0, successRate))
-                    }%`,
-                  }}
-                />
-              </div>
-            </div>
+          <div className="flex items-center gap-2 mt-0.5">
+            <span
+              className={`h-2.5 w-2.5 rounded-full shrink-0 ${
+                lbOnline
+                  ? "bg-emerald-400 dot-pulse"
+                  : lbStatus === "UNKNOWN"
+                  ? "bg-slate-400"
+                  : "bg-rose-400"
+              }`}
+            />
+            <span
+              className={`text-xl font-bold font-mono tracking-tight ${
+                lbOnline
+                  ? "text-emerald-400"
+                  : lbStatus === "UNKNOWN"
+                  ? "text-slate-300"
+                  : "text-rose-400"
+              }`}
+            >
+              {lbStatus}
+            </span>
           </div>
 
-          <div className="mt-4 space-y-2.5">
-            {chartData.map((item, idx) => {
-              const share =
-                !showDash && totalDistributed > 0
-                  ? ((item.requests / totalDistributed) * 100).toFixed(1)
-                  : "0.0";
-              return (
-                <div
-                  key={item.server}
-                  className="flex items-center justify-between rounded-lg bg-[#091121] border border-[#1a2742] px-3 py-2.5 text-xs"
-                >
-                  <div className="flex items-center gap-2">
-                    <span
-                      className="h-2.5 w-2.5 rounded-sm shrink-0"
-                      style={{
-                        backgroundColor: BAR_COLORS[idx % BAR_COLORS.length],
-                      }}
-                    />
-                    <span className="font-medium text-slate-200">
-                      {item.server}
-                    </span>
-                    <span className="font-mono text-slate-500">
-                      :{item.port}
-                    </span>
-                  </div>
-                  <div className="font-mono text-right">
-                    <span className="font-semibold text-white">
-                      {showDash ? "—" : item.requests}
-                    </span>
-                    <span className="text-slate-500 ml-2">
-                      ({showDash ? "—" : `${share}%`})
-                    </span>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+          <p className="text-[11px] text-slate-500 mt-2 font-mono">
+            {health?.load_balancer
+              ? `${health.load_balancer.host}:${health.load_balancer.port}`
+              : "127.0.0.1:9000"}{" "}
+            &middot; Round Robin
+          </p>
         </div>
       </div>
     </section>
