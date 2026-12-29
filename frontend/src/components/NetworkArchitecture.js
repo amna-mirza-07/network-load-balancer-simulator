@@ -1,92 +1,160 @@
 "use client";
 
 /* ─────────────────────────────────────────────────────────────────────────
-   NetworkArchitecture
+   NetworkArchitecture (Interactive Network Topology)
    Live Layer 4 TCP proxy topology:
      TCP Client  →  Load Balancer (127.0.0.1:9000)  →  Server 1 (9001)
                                                       →  Server 2 (9002)
                                                       →  Server 3 (9003)
-
-   All 3 backend rows are exactly 64px tall with 12px gaps (total 216px),
-   aligning pixel-for-pixel with the SVG fan-out targets at y = 32, 108, 184.
+   All 3 backend rows are 78px tall with 12px gaps (total 258px),
+   aligning with SVG fan-out targets at y = 39, 129, 219.
 ───────────────────────────────────────────────────────────────────────── */
 
-function statusStyle(status, isRouted) {
-  if (status === "OFFLINE") {
+function statusStyle(state, workload, isRouted) {
+  if (state === "OFFLINE") {
     return {
       text: "text-rose-400",
       dot: "bg-rose-400",
-      border: "border-rose-500/35",
+      border: "border-rose-500/45",
       bg: "bg-rose-500/[0.06]",
     };
   }
-  if (status === "ONLINE" && isRouted) {
+  if (
+    state === "RECOVERING" ||
+    workload === "High Load" ||
+    workload === "Overloaded"
+  ) {
     return {
-      text: "text-sky-300",
-      dot: "bg-sky-400 dot-pulse",
-      border: "border-sky-400/70",
-      bg: "bg-sky-500/10",
+      text: "text-amber-300",
+      dot: "bg-amber-400 dot-pulse",
+      border: "border-amber-500/55 shadow-[0_0_14px_rgba(245,158,11,0.16)]",
+      bg: "bg-amber-500/[0.08]",
     };
   }
-  if (status === "ONLINE") {
+  if (state === "ONLINE" && isRouted) {
+    return {
+      text: "text-emerald-300",
+      dot: "bg-emerald-400 dot-pulse",
+      border: "border-emerald-400 shadow-[0_0_18px_rgba(16,185,129,0.28)]",
+      bg: "bg-emerald-500/15",
+    };
+  }
+  if (state === "ONLINE") {
     return {
       text: "text-emerald-400",
       dot: "bg-emerald-400 dot-pulse",
-      border: "border-emerald-500/30",
+      border: "border-emerald-500/35",
       bg: "bg-emerald-500/[0.06]",
     };
   }
   return {
-    text: "text-slate-400",
-    dot: "bg-slate-500",
-    border: "border-[#1b2b48]",
-    bg: "bg-[#091224]",
+    text: "text-zinc-400",
+    dot: "bg-zinc-500",
+    border: "border-[#1a2a22]",
+    bg: "bg-[#070b09]",
   };
 }
 
-function FanSVG({ serverStatuses, lastRoutedServer }) {
-  const targetY = [32, 108, 184];
+function FanSVG({
+  serverStatuses,
+  lastRoutedServer,
+  flowPhase,
+  activeSeq,
+  packetKey,
+  animDurationSec = 0.75,
+}) {
+  const targetY = [39, 129, 219];
 
   return (
     <svg
-      viewBox="0 0 120 216"
+      viewBox="0 0 120 258"
       fill="none"
-      className="hidden lg:block w-full h-[216px]"
+      className="hidden lg:block w-full h-[258px] overflow-visible"
       aria-hidden="true"
     >
       {serverStatuses.map((s, idx) => {
-        const y = targetY[idx] ?? 108;
-        const isRouted = s.status === "ONLINE" && lastRoutedServer === s.name;
-        const isOffline = s.status === "OFFLINE";
+        const y = targetY[idx] ?? 129;
+        const isOnlineOrRecovering =
+          s.state === "ONLINE" || s.state === "RECOVERING";
+        const isBusyLoad =
+          s.workload === "High Load" || s.workload === "Overloaded";
+        const isRouted = isOnlineOrRecovering && lastRoutedServer === s.name;
+        const isOffline = s.state === "OFFLINE";
+        const isActivePacket = isRouted && flowPhase === "to_server";
 
         const stroke = isOffline
           ? "#f43f5e"
+          : s.state === "RECOVERING" || isBusyLoad
+          ? "#f59e0b"
           : isRouted
-          ? "#38bdf8"
-          : s.status === "ONLINE"
+          ? "#34d399"
+          : s.state === "ONLINE"
           ? "#10b981"
-          : "#334155";
+          : "#273830";
 
-        const strokeWidth = isRouted ? 2.5 : 1.75;
-        const opacity = isOffline ? 0.45 : isRouted ? 1 : 0.65;
+        const strokeWidth = isRouted ? 2.75 : 1.75;
+        const opacity = isOffline ? 0.45 : isRouted ? 1 : 0.7;
+        const pathD = `M 0 129 C 48 129, 62 ${y}, 109 ${y}`;
 
         return (
-          <g key={s.name} opacity={opacity}>
+          <g
+            key={s.name}
+            opacity={opacity}
+            style={
+              isRouted && !isOffline
+                ? { filter: "drop-shadow(0 0 6px rgba(16,185,129,0.75))" }
+                : undefined
+            }
+          >
             <path
-              d={`M 0 108 C 48 108, 62 ${y}, 109 ${y}`}
+              d={pathD}
               stroke={stroke}
               strokeWidth={strokeWidth}
               strokeDasharray={isOffline ? "5 4" : undefined}
               strokeLinecap="round"
             />
-            {isRouted && (
+            {isRouted && !isActivePacket && (
               <path
-                d={`M 0 108 C 48 108, 62 ${y}, 109 ${y}`}
-                stroke="#bae6fd"
+                d={pathD}
+                stroke="#a7f3d0"
                 strokeWidth={2}
                 strokeLinecap="round"
                 className="route-flow"
               />
+            )}
+            {isActivePacket && (
+              <>
+                <path
+                  key={`beam-${s.name}-${packetKey}`}
+                  d={pathD}
+                  pathLength="100"
+                  stroke="#a7f3d0"
+                  strokeWidth={4}
+                  strokeLinecap="round"
+                  className="packet-beam"
+                />
+                {activeSeq != null && (
+                  <g key={`particle-${s.name}-${packetKey}`}>
+                    <animateMotion
+                      dur={`${animDurationSec}s`}
+                      repeatCount="1"
+                      fill="freeze"
+                      path={pathD}
+                    />
+                    <circle r="11" fill="#10b981" stroke="#ecfdf5" strokeWidth="1.5" />
+                    <text
+                      textAnchor="middle"
+                      dominantBaseline="central"
+                      fill="#050807"
+                      fontSize="8.5"
+                      fontWeight="700"
+                      fontFamily="monospace"
+                    >
+                      #{activeSeq}
+                    </text>
+                  </g>
+                )}
+              </>
             )}
             <polygon
               points={`105,${y - 4.5} 116,${y} 105,${y + 4.5}`}
@@ -99,26 +167,29 @@ function FanSVG({ serverStatuses, lastRoutedServer }) {
   );
 }
 
-function ClientNode() {
+function ClientNode({ flowPhase, liveBatch }) {
+  const isSendingToLb = flowPhase === "to_lb";
+
   return (
-    <div className="rounded-xl bg-[#091224] border border-[#1b2b48] p-4 h-[216px] flex flex-col justify-between">
+    <div
+      className={`rounded-xl bg-[#070b09] border p-4 h-[258px] flex flex-col justify-between transition-all duration-200 ${
+        isSendingToLb
+          ? "border-emerald-400 shadow-[0_0_20px_rgba(16,185,129,0.25)]"
+          : "border-[#1a2a22]"
+      }`}
+    >
       <div className="flex items-center justify-between">
-        <span className="text-[10px] font-semibold uppercase tracking-widest text-slate-400">
-          Node 1 &middot; Source
+        <span className="text-[10px] font-semibold uppercase tracking-widest text-zinc-400">
+          Client Tier
         </span>
-        <span className="text-[10px] font-mono text-sky-400 bg-sky-500/10 border border-sky-500/25 px-2 py-0.5 rounded">
+        <span className="text-[10px] font-mono text-emerald-300 bg-emerald-500/10 border border-emerald-500/25 px-2 py-0.5 rounded">
           TCP Client
         </span>
       </div>
 
       <div>
-        <div className="h-9 w-9 rounded-lg bg-[#0c162b] border border-[#1b2b48] flex items-center justify-center mb-3">
-          <svg
-            className="w-5 h-5 text-sky-400"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-          >
+        <div className="h-9 w-9 rounded-lg bg-[#0d1612] border border-emerald-500/25 flex items-center justify-center mb-3">
+          <svg className="w-5 h-5 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path
               strokeLinecap="round"
               strokeLinejoin="round"
@@ -128,55 +199,55 @@ function ClientNode() {
           </svg>
         </div>
         <p className="text-sm font-semibold text-white">Client Application</p>
-        <p className="text-xs text-slate-400 mt-1 leading-relaxed">
-          Web Simulator or CLI{" "}
-          <span className="font-mono text-slate-300">client.py</span>
+        <p className="text-xs text-zinc-400 mt-1 leading-relaxed">
+          {liveBatch?.isRunning
+            ? `Sending request #${liveBatch.currentIndex} of ${liveBatch.totalCount}…`
+            : "Simulator UI or CLI client.py"}
         </p>
       </div>
 
-      <div className="pt-2.5 border-t border-[#1a2944]">
-        <p className="text-[11px] font-mono text-slate-400">
-          Target &rarr; <span className="text-slate-200">127.0.0.1:9000</span>
+      <div className="pt-2.5 border-t border-[#17241d]">
+        <p className="text-[11px] font-mono text-zinc-400">
+          Target &rarr; <span className="text-emerald-300">127.0.0.1:9000</span>
         </p>
       </div>
     </div>
   );
 }
 
-function LoadBalancerNode({ lbStatus }) {
+function LoadBalancerNode({ lbStatus, flowPhase, liveBatch }) {
   const isOnline = lbStatus === "ONLINE";
   const isUnknown = lbStatus === "UNKNOWN";
+  const isActive = (flowPhase === "to_lb" || flowPhase === "to_server") && isOnline;
 
   return (
     <div
-      className={`rounded-xl bg-[#09152c] p-4 h-[216px] flex flex-col justify-between border-2 transition-colors ${
-        isOnline
-          ? "border-blue-500/60"
+      className={`rounded-xl bg-[#09120e] p-4 h-[258px] flex flex-col justify-between border-2 transition-all duration-200 ${
+        isActive
+          ? "border-emerald-400 shadow-[0_0_24px_rgba(16,185,129,0.28)]"
+          : isOnline
+          ? "border-emerald-500/55 shadow-[0_0_16px_rgba(16,185,129,0.1)]"
           : isUnknown
-          ? "border-[#1b2b48]"
-          : "border-rose-500/50"
+          ? "border-[#1a2a22]"
+          : "border-rose-500/55"
       }`}
     >
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[10px] font-semibold uppercase tracking-widest text-sky-400">
-          Node 2 &middot; Proxy
+        <span className="text-[10px] font-semibold uppercase tracking-widest text-emerald-400">
+          Proxy Tier
         </span>
         <span
           className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[10px] font-semibold border ${
             isOnline
-              ? "bg-emerald-500/10 text-emerald-300 border-emerald-500/25"
+              ? "bg-emerald-500/10 text-emerald-300 border-emerald-500/30"
               : isUnknown
-              ? "bg-slate-700/20 text-slate-300 border-slate-600/25"
-              : "bg-rose-500/10 text-rose-300 border-rose-500/25"
+              ? "bg-zinc-800 text-zinc-300 border-zinc-700"
+              : "bg-rose-500/10 text-rose-300 border-rose-500/30"
           }`}
         >
           <span
             className={`h-1.5 w-1.5 rounded-full ${
-              isOnline
-                ? "bg-emerald-400 dot-pulse"
-                : isUnknown
-                ? "bg-slate-400"
-                : "bg-rose-400"
+              isOnline ? "bg-emerald-400 dot-pulse" : isUnknown ? "bg-zinc-400" : "bg-rose-400"
             }`}
           />
           {lbStatus}
@@ -184,9 +255,11 @@ function LoadBalancerNode({ lbStatus }) {
       </div>
 
       <div>
-        <div className="h-9 w-9 rounded-lg bg-blue-600/15 border border-blue-500/35 flex items-center justify-center mb-3">
+        <div className="h-9 w-9 rounded-lg bg-emerald-500/15 border border-emerald-500/35 flex items-center justify-center mb-3">
           <svg
-            className="w-5 h-5 text-blue-400"
+            className={`w-5 h-5 text-emerald-400 ${
+              flowPhase === "to_lb" ? "animate-spin" : ""
+            }`}
             fill="none"
             stroke="currentColor"
             viewBox="0 0 24 24"
@@ -200,90 +273,202 @@ function LoadBalancerNode({ lbStatus }) {
           </svg>
         </div>
         <p className="text-sm font-semibold text-white">TCP Load Balancer</p>
-        <p className="text-xs font-mono text-sky-300 mt-0.5">127.0.0.1:9000</p>
-        <p className="text-[11px] text-slate-400 mt-1">
-          Policy: <span className="text-slate-200 font-medium">Round Robin</span>
+        <p className="text-xs font-mono text-emerald-300 mt-0.5">127.0.0.1:9000</p>
+        <p className="text-[11px] text-zinc-400 mt-1">
+          Scheduler: <span className="text-zinc-200 font-medium">Round Robin</span>
         </p>
       </div>
 
-      <div className="pt-2.5 border-t border-[#1a2944]">
-        <p className="text-[11px] font-mono text-slate-400">
-          Health Probe: <span className="text-slate-200">2s interval</span>
+      <div className="pt-2.5 border-t border-[#17241d]">
+        <p className="text-[11px] font-mono text-zinc-400 truncate">
+          {liveBatch?.isRunning && liveBatch.activeServer
+            ? `Req #${liveBatch.activeSeq || liveBatch.currentIndex} → ${liveBatch.activeServer}`
+            : liveBatch?.isRunning
+            ? `Queue: ${liveBatch.waiting || 0} waiting`
+            : "Health Probe: 2s TCP check"}
         </p>
       </div>
     </div>
   );
 }
 
-function BackendRow({ server, lastRoutedServer, apiDisconnected }) {
-  const status = apiDisconnected ? "UNKNOWN" : server.status;
+function BackendRow({
+  server,
+  lastRoutedServer,
+  flowPhase,
+  batchStats,
+  apiDisconnected,
+}) {
+  const state = apiDisconnected
+    ? "UNKNOWN"
+    : server.health_state || server.status;
+  const workload = apiDisconnected ? "Unknown" : server.workload_status || "Healthy";
   const isRouted =
-    !apiDisconnected && status === "ONLINE" && lastRoutedServer === server.name;
-  const colors = statusStyle(status, isRouted);
+    !apiDisconnected &&
+    (state === "ONLINE" || state === "RECOVERING") &&
+    lastRoutedServer === server.name;
+  const isReceivingNow = isRouted && flowPhase === "to_server";
+  const colors = statusStyle(state, workload, isRouted);
+
+  const receivedCount = batchStats?.received ?? 0;
+  const okCount = batchStats?.success ?? 0;
+  const failCount = batchStats?.failed ?? 0;
+  const recentNums = batchStats?.request_numbers?.slice(-4) || [];
 
   return (
     <div
-      className={`h-[64px] flex items-center justify-between rounded-lg border px-4 transition-colors duration-200 ${colors.bg} ${colors.border}`}
+      className={`h-[78px] flex flex-col justify-between rounded-lg border px-4 py-2.5 transition-all duration-200 ${colors.bg} ${colors.border}`}
     >
-      <div className="flex items-center gap-3 min-w-0">
-        <span className={`h-2.5 w-2.5 rounded-full shrink-0 ${colors.dot}`} />
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <span className="text-sm font-semibold text-white truncate">
-              Backend {server.name}
-            </span>
-            {isRouted && (
-              <span className="px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-400/40 font-mono text-[10px] font-bold shrink-0">
-                ROUTED
-              </span>
-            )}
-          </div>
-          <span className="text-[11px] font-mono text-slate-400">
-            {server.ip || "127.0.0.1"}:{server.port}
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <span className={`h-2.5 w-2.5 rounded-full shrink-0 ${colors.dot}`} />
+          <span className="text-sm font-semibold text-white truncate">
+            {server.name}
           </span>
+          <span className="text-[11px] font-mono text-zinc-400 shrink-0">
+            :{server.port}
+          </span>
+          {isReceivingNow ? (
+            <span className="px-1.5 py-0.5 rounded bg-emerald-500/25 text-emerald-200 border border-emerald-400/60 font-mono text-[10px] font-bold shrink-0">
+              RECEIVING
+            </span>
+          ) : isRouted ? (
+            <span className="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-400/40 font-mono text-[10px] font-bold shrink-0">
+              ROUTED
+            </span>
+          ) : null}
         </div>
+
+        <span className={`text-[11px] font-mono font-semibold shrink-0 ${colors.text}`}>
+          {state === "OFFLINE"
+            ? "OFFLINE · SKIP"
+            : workload === "High Load" || workload === "Overloaded"
+            ? workload.toUpperCase()
+            : state}
+        </span>
       </div>
 
-      <span className={`text-xs font-mono font-semibold shrink-0 ${colors.text}`}>
-        {status}
-      </span>
+      {/* Live Batch Counts & Numbered Requests */}
+      <div className="flex items-center justify-between gap-2 text-[11px] font-mono">
+        <div className="flex items-center gap-2 text-zinc-400 truncate">
+          {batchStats ? (
+            <>
+              <span className="text-emerald-300 font-semibold">{receivedCount} rx</span>
+              <span className="text-emerald-400">{okCount} ok</span>
+              {failCount > 0 && <span className="text-rose-400">{failCount} err</span>}
+            </>
+          ) : (
+            <span>Total: {apiDisconnected ? "—" : server.requests_handled ?? 0} reqs</span>
+          )}
+        </div>
+
+        <div className="flex items-center gap-1 shrink-0">
+          {recentNums.length > 0 ? (
+            recentNums.map((num) => (
+              <span
+                key={num}
+                className="px-1.5 py-0.2 rounded bg-[#050807] border border-emerald-500/30 text-[10px] text-emerald-300"
+              >
+                #{num}
+              </span>
+            ))
+          ) : (
+            !apiDisconnected &&
+            server.response_time_ms != null && (
+              <span className="text-emerald-300 text-[10px]">
+                {Number(server.response_time_ms).toFixed(2)} ms
+              </span>
+            )
+          )}
+        </div>
+      </div>
     </div>
   );
 }
 
-function ArrowRight({ label, active }) {
+function ArrowRight({
+  label,
+  active,
+  isSendingToLb,
+  activeSeq,
+  packetKey,
+  animDurationSec = 0.75,
+}) {
   return (
     <div className="hidden lg:flex flex-col items-center justify-center gap-1">
       {label && (
-        <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400">
+        <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-400">
           {label}
         </span>
       )}
-      <svg viewBox="0 0 64 20" fill="none" className="w-full h-5" aria-hidden="true">
+      <svg
+        viewBox="0 0 64 26"
+        fill="none"
+        className="w-full h-6 overflow-visible"
+        aria-hidden="true"
+        style={
+          isSendingToLb
+            ? { filter: "drop-shadow(0 0 6px rgba(16,185,129,0.85))" }
+            : undefined
+        }
+      >
         <line
           x1="2"
-          y1="10"
+          y1="13"
           x2="52"
-          y2="10"
-          stroke={active ? "#38bdf8" : "#475569"}
-          strokeWidth="2"
+          y2="13"
+          stroke={active ? "#10b981" : "#3f3f46"}
+          strokeWidth={isSendingToLb ? "2.75" : "2"}
           strokeLinecap="round"
         />
-        {active && (
+        {active && !isSendingToLb && (
           <line
             x1="2"
-            y1="10"
+            y1="13"
             x2="52"
-            y2="10"
-            stroke="#bae6fd"
+            y2="13"
+            stroke="#a7f3d0"
             strokeWidth="2"
             strokeLinecap="round"
             className="route-flow"
           />
         )}
+        {isSendingToLb && (
+          <>
+            <path
+              key={`lb-beam-${packetKey}`}
+              d="M 2 13 L 54 13"
+              pathLength="100"
+              stroke="#a7f3d0"
+              strokeWidth="4"
+              strokeLinecap="round"
+              className="packet-beam-loop"
+            />
+            {activeSeq != null && (
+              <g key={`lb-particle-${packetKey}`}>
+                <animateMotion
+                  dur={`${Math.max(0.2, animDurationSec * 0.65).toFixed(2)}s`}
+                  repeatCount="indefinite"
+                  path="M 2 13 L 54 13"
+                />
+                <circle r="10" fill="#10b981" stroke="#ecfdf5" strokeWidth="1.5" />
+                <text
+                  textAnchor="middle"
+                  dominantBaseline="central"
+                  fill="#050807"
+                  fontSize="8"
+                  fontWeight="700"
+                  fontFamily="monospace"
+                >
+                  #{activeSeq}
+                </text>
+              </g>
+            )}
+          </>
+        )}
         <polygon
-          points="50,5 62,10 50,15"
-          fill={active ? "#38bdf8" : "#475569"}
+          points="50,8 62,13 50,18"
+          fill={active ? "#10b981" : "#3f3f46"}
         />
       </svg>
     </div>
@@ -294,23 +479,12 @@ function ArrowDown({ label }) {
   return (
     <div className="lg:hidden flex flex-col items-center gap-1 py-1">
       {label && (
-        <span className="text-[10px] font-mono uppercase tracking-wider text-slate-400">
+        <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-400">
           {label}
         </span>
       )}
-      <svg
-        className="w-5 h-5 text-sky-400"
-        fill="none"
-        stroke="currentColor"
-        viewBox="0 0 24 24"
-        aria-hidden="true"
-      >
-        <path
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeWidth={2}
-          d="M19 14l-7 7m0 0l-7-7m7 7V3"
-        />
+      <svg className="w-5 h-5 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 14l-7 7m0 0l-7-7m7 7V3" />
       </svg>
     </div>
   );
@@ -320,64 +494,103 @@ export default function NetworkArchitecture({
   health,
   servers,
   lastRoutedServer,
+  liveBatch,
   apiDisconnected,
+  animDurationSec = 0.75,
+  compactHeader = false,
 }) {
   const lbStatus = apiDisconnected
     ? "UNKNOWN"
     : health?.load_balancer?.status || "UNKNOWN";
 
   const fallbackServers = [
-    { id: 1, name: "Server 1", ip: "127.0.0.1", port: 9001, status: "UNKNOWN" },
-    { id: 2, name: "Server 2", ip: "127.0.0.1", port: 9002, status: "UNKNOWN" },
-    { id: 3, name: "Server 3", ip: "127.0.0.1", port: 9003, status: "UNKNOWN" },
+    { id: 1, name: "Server 1", ip: "127.0.0.1", port: 9001, status: "UNKNOWN", health_state: "UNKNOWN", workload_status: "Unavailable" },
+    { id: 2, name: "Server 2", ip: "127.0.0.1", port: 9002, status: "UNKNOWN", health_state: "UNKNOWN", workload_status: "Unavailable" },
+    { id: 3, name: "Server 3", ip: "127.0.0.1", port: 9003, status: "UNKNOWN", health_state: "UNKNOWN", workload_status: "Unavailable" },
   ];
   const serverList = servers && servers.length > 0 ? servers : fallbackServers;
 
+  const flowPhase = liveBatch?.phase || "idle";
+  const packetKey = liveBatch?.packetKey || 0;
+  const activeSeq = liveBatch?.activeSeq ?? liveBatch?.currentIndex ?? null;
+  const activeTarget =
+    liveBatch?.isRunning && liveBatch?.activeServer
+      ? liveBatch.activeServer
+      : lastRoutedServer;
+
   return (
-    <section id="architecture" aria-label="Network Architecture">
-      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 mb-5">
-        <div>
-          <div className="flex items-center gap-2.5 mb-1">
-            <span className="h-4 w-1 rounded-full bg-sky-500 shrink-0" />
-            <h2 className="text-base font-semibold tracking-tight text-white">
-              Network Architecture
-            </h2>
+    <section id="topology" aria-label="Network Topology Visualization">
+      {!compactHeader && (
+        <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 mb-4">
+          <div>
+            <div className="flex items-center gap-2.5 mb-1">
+              <span className="h-4 w-1 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(16,185,129,0.7)] shrink-0" />
+              <h2 className="text-base font-semibold tracking-tight text-white">
+                Network Topology
+              </h2>
+            </div>
+            <p className="text-xs text-zinc-400 pl-3.5">
+              Client &rarr; TCP Load Balancer (:9000) &rarr; Backend Servers (:9001–9003)
+            </p>
           </div>
-          <p className="text-xs text-slate-400 pl-3.5">
-            Layer 4 TCP proxy topology — live backend health and highlighted Round Robin route
-          </p>
+
+          {!apiDisconnected && activeTarget && activeTarget !== "None" && (
+            <div
+              className={`inline-flex items-center gap-2 text-xs font-mono rounded-lg px-3 py-1.5 border shrink-0 transition-colors ${
+                flowPhase === "to_server" || flowPhase === "to_lb"
+                  ? "text-emerald-200 bg-emerald-500/20 border-emerald-400/60 shadow-[0_0_12px_rgba(16,185,129,0.2)]"
+                  : "text-emerald-300 bg-emerald-500/10 border-emerald-500/30"
+              }`}
+            >
+              <span className="h-2 w-2 rounded-full bg-emerald-400 dot-pulse" />
+              {flowPhase === "to_lb"
+                ? `Client → LB (Req #${activeSeq || ""})`
+                : flowPhase === "to_server"
+                ? `Routing #${activeSeq || ""} → ${activeTarget}`
+                : `Last routed → ${activeTarget}`}
+            </div>
+          )}
         </div>
+      )}
 
-        {!apiDisconnected && lastRoutedServer && lastRoutedServer !== "None" && (
-          <div className="inline-flex items-center gap-2 text-xs font-mono text-sky-300 bg-sky-500/10 border border-sky-500/30 rounded-lg px-3 py-1.5 shrink-0">
-            <span className="h-2 w-2 rounded-full bg-sky-400 dot-pulse" />
-            Last routed &rarr; {lastRoutedServer}
-          </div>
-        )}
-      </div>
-
-      <div className="rounded-xl bg-[#0c162b] border border-[#1b2b48] p-5 sm:p-6 shadow-sm">
+      <div className="rounded-xl bg-[#0b110e] border border-[#1a2a22] p-5 sm:p-6 shadow-sm">
         {/* Desktop Topology */}
         <div className="hidden lg:grid lg:grid-cols-12 gap-3 items-center">
           <div className="col-span-3">
-            <ClientNode />
+            <ClientNode flowPhase={flowPhase} liveBatch={liveBatch} />
           </div>
 
           <div className="col-span-1">
-            <ArrowRight label="TCP" active={lbStatus === "ONLINE"} />
+            <ArrowRight
+              label="TCP"
+              active={lbStatus === "ONLINE"}
+              isSendingToLb={flowPhase === "to_lb"}
+              activeSeq={activeSeq}
+              packetKey={packetKey}
+              animDurationSec={animDurationSec}
+            />
           </div>
 
           <div className="col-span-3">
-            <LoadBalancerNode lbStatus={lbStatus} />
+            <LoadBalancerNode
+              lbStatus={lbStatus}
+              flowPhase={flowPhase}
+              liveBatch={liveBatch}
+            />
           </div>
 
           <div className="col-span-1 flex items-center justify-center">
             <FanSVG
               serverStatuses={serverList.map((s) => ({
                 name: s.name,
-                status: apiDisconnected ? "UNKNOWN" : s.status,
+                state: apiDisconnected ? "UNKNOWN" : s.health_state || s.status,
+                workload: apiDisconnected ? "Unknown" : s.workload_status || "Healthy",
               }))}
-              lastRoutedServer={apiDisconnected ? null : lastRoutedServer}
+              lastRoutedServer={apiDisconnected ? null : activeTarget}
+              flowPhase={flowPhase}
+              activeSeq={activeSeq}
+              packetKey={packetKey}
+              animDurationSec={animDurationSec}
             />
           </div>
 
@@ -386,7 +599,9 @@ export default function NetworkArchitecture({
               <BackendRow
                 key={server.id}
                 server={server}
-                lastRoutedServer={lastRoutedServer}
+                lastRoutedServer={activeTarget}
+                flowPhase={flowPhase}
+                batchStats={liveBatch?.serverStats?.[server.name]}
                 apiDisconnected={apiDisconnected}
               />
             ))}
@@ -395,46 +610,51 @@ export default function NetworkArchitecture({
 
         {/* Mobile / Tablet Topology */}
         <div className="lg:hidden space-y-3">
-          <ClientNode />
+          <ClientNode flowPhase={flowPhase} liveBatch={liveBatch} />
           <ArrowDown label="TCP Request" />
-          <LoadBalancerNode lbStatus={lbStatus} />
+          <LoadBalancerNode
+            lbStatus={lbStatus}
+            flowPhase={flowPhase}
+            liveBatch={liveBatch}
+          />
           <ArrowDown label="Round Robin" />
           <div className="space-y-2.5">
             {serverList.map((server) => (
               <BackendRow
                 key={server.id}
                 server={server}
-                lastRoutedServer={lastRoutedServer}
+                lastRoutedServer={activeTarget}
+                flowPhase={flowPhase}
+                batchStats={liveBatch?.serverStats?.[server.name]}
                 apiDisconnected={apiDisconnected}
               />
             ))}
           </div>
         </div>
 
-        {/* Explanation & Legend */}
-        <div className="mt-5 pt-4 border-t border-[#1a2944] flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
-          <p className="text-xs text-slate-400 leading-relaxed max-w-3xl">
-            Clients connect to{" "}
-            <span className="font-mono text-slate-200">127.0.0.1:9000</span>. The
-            Load Balancer forwards each request via{" "}
-            <span className="text-sky-300 font-medium">Round Robin</span> to the
-            next <span className="text-emerald-400 font-medium">ONLINE</span>{" "}
-            backend (<span className="font-mono text-slate-200">9001–9003</span>)
-            and skips <span className="text-rose-400 font-medium">OFFLINE</span>{" "}
+        {/* Legend */}
+        <div className="mt-5 pt-4 border-t border-[#17241d] flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+          <p className="text-xs text-zinc-400 leading-relaxed max-w-3xl">
+            TCP requests connect to{" "}
+            <span className="font-mono text-emerald-300">127.0.0.1:9000</span>,
+            where Round Robin routes across{" "}
+            <span className="text-emerald-400 font-medium">Healthy</span>{" "}
+            backends (<span className="font-mono text-zinc-200">9001–9003</span>)
+            and skips <span className="text-rose-400 font-medium">Failed</span>{" "}
             nodes automatically.
           </p>
 
           <div className="flex flex-wrap items-center gap-4 text-[11px] shrink-0">
-            <span className="flex items-center gap-1.5 text-slate-400">
-              <span className="h-0.5 w-5 rounded-full bg-sky-400 inline-block" />
-              Active route
+            <span className="flex items-center gap-1.5 text-zinc-400">
+              <span className="h-0.5 w-5 rounded-full bg-emerald-400 inline-block" />
+              Healthy / Routed
             </span>
-            <span className="flex items-center gap-1.5 text-slate-400">
-              <span className="h-0.5 w-5 rounded-full bg-emerald-400/70 inline-block" />
-              Online path
+            <span className="flex items-center gap-1.5 text-zinc-400">
+              <span className="h-0.5 w-5 rounded-full bg-amber-400 inline-block" />
+              High Load / Recovering
             </span>
-            <span className="flex items-center gap-1.5 text-slate-400">
-              <span className="w-5 border-t-2 border-dashed border-rose-500/60 inline-block" />
+            <span className="flex items-center gap-1.5 text-zinc-400">
+              <span className="w-5 border-t-2 border-dashed border-rose-500/70 inline-block" />
               Offline (skipped)
             </span>
           </div>

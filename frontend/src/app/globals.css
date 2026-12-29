@@ -7,36 +7,36 @@ section[id] {
   scroll-margin-top: 5.5rem;
 }
 
-/* Scrollbars */
+/* Charcoal + Emerald Scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #070d19;
+  background: #050807;
 }
 ::-webkit-scrollbar-thumb {
-  background: #1e3056;
+  background: #1b2d24;
   border-radius: 3px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #2b4a7a;
+  background: #10b981;
 }
 
-/* Subtle live-indicator pulse */
+/* Live indicator pulse */
 @keyframes live-pulse {
   0%, 100% {
     opacity: 1;
   }
   50% {
-    opacity: 0.4;
+    opacity: 0.35;
   }
 }
 .dot-pulse {
-  animation: live-pulse 2s ease-in-out infinite;
+  animation: live-pulse 1.8s ease-in-out infinite;
 }
 
-/* Subtle SVG packet-flow dash animation for active routed path */
+/* Subtle idle emerald dash flow */
 @keyframes route-flow {
   from {
     stroke-dashoffset: 24;
@@ -47,10 +47,60 @@ section[id] {
 }
 .route-flow {
   stroke-dasharray: 6 6;
-  animation: route-flow 1.2s linear infinite;
+  animation: route-flow 1.1s linear infinite;
 }
 
-/* Active sidebar link left accent */
+/* Active packet beam along pathLength="100" SVG paths */
+@keyframes packet-beam {
+  0% {
+    stroke-dashoffset: 24;
+    opacity: 0.95;
+  }
+  100% {
+    stroke-dashoffset: -104;
+    opacity: 1;
+  }
+}
+.packet-beam {
+  stroke-dasharray: 24 120;
+  animation: packet-beam 0.48s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes packet-beam-loop {
+  0% {
+    stroke-dashoffset: 24;
+  }
+  100% {
+    stroke-dashoffset: -104;
+  }
+}
+.packet-beam-loop {
+  stroke-dasharray: 24 120;
+  animation: packet-beam-loop 0.55s linear infinite;
+}
+
+/* Numbered request particle traveling horizontally across hop */
+@keyframes particle-hop {
+  0% {
+    transform: translateX(0%);
+    opacity: 0.2;
+  }
+  20% {
+    opacity: 1;
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(100%);
+    opacity: 0.25;
+  }
+}
+.particle-hop {
+  animation: particle-hop 0.5s ease-out forwards;
+}
+
+/* Active sidebar emerald accent bar */
 .nav-active-bar {
   position: relative;
 }
@@ -58,9 +108,10 @@ section[id] {
   content: "";
   position: absolute;
   left: -1px;
-  top: 22%;
-  height: 56%;
+  top: 20%;
+  height: 60%;
   width: 3px;
   border-radius: 0 2px 2px 0;
-  background: #38bdf8;
+  background: #10b981;
+  box-shadow: 0 0 8px rgba(16, 185, 129, 0.8);
 }
